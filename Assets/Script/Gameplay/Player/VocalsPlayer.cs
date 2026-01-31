@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using YARG.Core;
@@ -7,6 +7,7 @@ using YARG.Core.Chart;
 using YARG.Core.Engine;
 using YARG.Core.Engine.Vocals;
 using YARG.Core.Engine.Vocals.Engines;
+using YARG.Core.Game;
 using YARG.Core.Input;
 using YARG.Core.Replays;
 using YARG.Gameplay.HUD;
@@ -82,14 +83,31 @@ namespace YARG.Gameplay.Player
             var materialPath = $"VocalNeedle/{needleIndex}";
             _needleRenderer.material = Addressables.LoadAssetAsync<Material>(materialPath).WaitForCompletion();
 
-            // Get the notes from the specific harmony or solo part
-
+            // Get the notes from the specific harmony or solo part (or merged "sing any" for harmonies)
             var multiTrack = chart.GetVocalsTrack(Player.Profile.CurrentInstrument);
 
-            var track = multiTrack.Parts[Player.Profile.HarmonyIndex];
-            player.Profile.ApplyVocalModifiers(track);
+            if (Player.Profile.IsSingAnyHarmony)
+            {
+                // Beatles: Rock Band style - merge all harmony parts so player can sing any of them
+                var modifiedParts = multiTrack.Parts
+                    .Select(p =>
+                    {
+                        var clone = p.Clone();
+                        player.Profile.ApplyVocalModifiers(clone);
+                        return clone;
+                    })
+                    .ToList();
+                var tempTrack = new VocalsTrack(Instrument.Harmony, modifiedParts,
+                    new System.Collections.Generic.List<VocalsRangeShift>(multiTrack.RangeShifts));
+                OriginalNoteTrack = HarmonyMerge.MergeAllHarmonyParts(tempTrack, chart.SyncTrack);
+            }
+            else
+            {
+                var track = multiTrack.Parts[Player.Profile.HarmonyIndex];
+                player.Profile.ApplyVocalModifiers(track);
+                OriginalNoteTrack = track.CloneAsInstrumentDifficulty();
+            }
 
-            OriginalNoteTrack = track.CloneAsInstrumentDifficulty();
             NoteTrack = OriginalNoteTrack;
 
             _phraseIndex = -1;
@@ -106,7 +124,8 @@ namespace YARG.Gameplay.Player
                 var startSpeed = main.startSpeed;
                 startSpeed.constant *= trackSpeed;
                 main.startSpeed = startSpeed;
-                main.startColor = VocalTrack.Colors[Player.Profile.HarmonyIndex];
+                var colorIndex = Player.Profile.IsSingAnyHarmony ? 0 : Player.Profile.HarmonyIndex;
+                main.startColor = VocalTrack.Colors[colorIndex];
             }
 
             // Initialize player specific vocal visuals
@@ -185,7 +204,8 @@ namespace YARG.Gameplay.Player
             HitWindow = EngineParams.HitWindow;
 
             var engine = new YargVocalsEngine(NoteTrack, SyncTrack, EngineParams, Player.Profile.IsBot);
-            EngineContainer = GameManager.EngineManager.Register(engine, NoteTrack.Instrument, Player.Profile.HarmonyIndex, _chart, Player.RockMeterPreset);
+            var harmonyIndexForRegistration = Player.Profile.IsSingAnyHarmony ? 0 : Player.Profile.HarmonyIndex;
+            EngineContainer = GameManager.EngineManager.Register(engine, NoteTrack.Instrument, harmonyIndexForRegistration, _chart, Player.RockMeterPreset);
 
             engine.OnStarPowerPhraseHit += _ => OnStarPowerPhraseHit();
             engine.OnStarPowerStatus += OnStarPowerStatus;

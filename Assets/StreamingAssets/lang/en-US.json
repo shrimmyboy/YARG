@@ -1,4 +1,4 @@
-﻿{
+{
     "Language": {
         "Name": "English",
         "Region": "United States",
@@ -250,6 +250,7 @@
             "Instrument": "Instrument",
             "Difficulty": "Difficulty",
             "Harmony": "Harmony",
+            "HarmonyAny": "Any",
             "Modifiers": "Modifiers",
             "Ready": "Ready",
             "SitOut": "Sit Out",

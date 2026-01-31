@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -235,11 +235,14 @@ namespace YARG.Menu.DifficultySelect
                     UpdateForPlayer();
                 });
 
-                // Harmony players must pick their harmony index
+                // Harmony players can pick a specific part or "Any" (Beatles: Rock Band style)
                 if (player.Profile.CurrentInstrument == Instrument.Harmony)
                 {
+                    var harmonyLabel = player.Profile.HarmonyIndex == YARG.Core.Game.YargProfile.SingAnyHarmonyIndex
+                        ? Localize.Key("Menu.DifficultySelect.HarmonyAny")
+                        : (player.Profile.HarmonyIndex + 1).ToString();
                     CreateItem(LocalizeHeader("Harmony"),
-                        (player.Profile.HarmonyIndex + 1).ToString(),
+                        harmonyLabel,
                         _lastMenuState == State.Harmony, () =>
                     {
                         _menuState = State.Harmony;
@@ -411,6 +414,15 @@ namespace YARG.Menu.DifficultySelect
 
         private void CreateHarmonyMenu()
         {
+            // "Any" = Beatles: Rock Band style - sing any of the harmony parts
+            bool anySelected = CurrentPlayer.Profile.HarmonyIndex == YARG.Core.Game.YargProfile.SingAnyHarmonyIndex;
+            CreateItem(Localize.Key("Menu.DifficultySelect.HarmonyAny"), anySelected, () =>
+            {
+                CurrentPlayer.Profile.HarmonyIndex = YARG.Core.Game.YargProfile.SingAnyHarmonyIndex;
+                _menuState = State.Main;
+                UpdateForPlayer();
+            });
+
             for (int i = 0; i < _maxHarmonyIndex; i++)
             {
                 int capture = i;
@@ -569,8 +581,8 @@ namespace YARG.Menu.DifficultySelect
                 _maxHarmonyIndex = Mathf.Min(_maxHarmonyIndex, showsong.VocalsCount);
             }
 
-            // Set the harmony index to a valid one
-            if (profile.HarmonyIndex >= _maxHarmonyIndex)
+            // Set the harmony index to a valid one (allow "Any" = SingAnyHarmonyIndex)
+            if (profile.HarmonyIndex >= _maxHarmonyIndex && profile.HarmonyIndex != YARG.Core.Game.YargProfile.SingAnyHarmonyIndex)
             {
                 profile.HarmonyIndex = 0;
             }
